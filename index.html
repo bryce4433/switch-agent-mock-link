@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Switch Support Agent — Mochi mock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --navy:#000045; --purple:#3b3b8d; --selected:#3b3b8d1a;
+    --bg:#ffffff; --bg-subtle:#f3f6f9; --accent1:#f1f1f1;
+    --text:#000045; --text-subtle:#464853; --text-subtler:#7e7f87;
+    --inverse:#ffffff; --border-subtler:#3b3b8d26; --mobile-gray:#374151;
+    --purple-subtle:#ebebf4; --border-subtle:#00004533;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"Instrument Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    color:var(--text);
+    background:radial-gradient(1200px 600px at 50% -10%, #eef2f7 0%, #e7ecf3 40%, #e2e8f0 100%);
+    min-height:100vh;-webkit-font-smoothing:antialiased;
+  }
+  .stage{display:flex;gap:48px;flex-wrap:wrap;align-items:flex-start;justify-content:center;padding:48px 20px}
+  .col-wrap{display:flex;flex-direction:column;align-items:center;gap:12px}
+  .cap{font-size:12px;font-weight:600;color:var(--text-subtler);text-transform:uppercase;letter-spacing:.06em}
+
+  .avatar{width:32px;height:32px;border-radius:9px;flex:0 0 auto}
+  .icon{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .iconbtn{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:9999px;border:0;background:transparent;color:var(--text);cursor:pointer}
+  .iconbtn:hover{background:var(--selected)}
+
+  .switch-btn{
+    display:inline-flex;align-items:center;gap:8px;font-family:inherit;font-weight:500;cursor:pointer;
+    background:#fff;color:var(--navy);border:1px solid var(--navy);border-radius:9999px;white-space:nowrap;
+  }
+  .switch-btn:hover{background:#0000450d}
+  .switch-btn .icon{width:18px;height:18px}
+  /* lightweight switch affordance: clickable text under the agent reply -> confirm modal */
+  .switch-link{display:inline-block;margin-top:8px;background:none;border:0;padding:0;cursor:pointer;font-family:inherit;font-size:13px;font-weight:500;color:var(--purple);text-decoration:underline;text-underline-offset:2px;text-align:left}
+  .switch-link:hover{color:#2d2d7d}
+  .m-body .switch-link{font-size:12.5px;margin-top:6px}
+
+  /* confirm modal */
+  .scrim{position:fixed;inset:0;background:rgba(0,0,69,.35);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+  .scrim.open{display:flex}
+  .dialog{background:#fff;border-radius:20px;max-width:380px;width:100%;padding:24px 22px 18px;box-shadow:0 30px 80px -20px rgba(0,0,69,.5);text-align:center}
+  .dialog .d-ic{width:46px;height:46px;border-radius:9999px;background:var(--purple-subtle);color:var(--purple);display:flex;align-items:center;justify-content:center;margin:0 auto 12px}
+  .dialog h3{font-size:19px;font-weight:600;margin:0 0 8px}
+  .dialog p{font-size:14px;line-height:20px;color:var(--text-subtle);margin:0 0 20px}
+  .dialog .row-btn{display:flex;flex-direction:column;gap:10px}
+  .btn{font-family:inherit;font-size:15px;font-weight:500;border-radius:9999px;padding:12px 16px;cursor:pointer;border:1px solid transparent;transition:.15s}
+  .btn-primary{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .btn-primary:hover{background:#33336a}
+  .btn-secondary{background:#fff;color:var(--navy);border-color:var(--border-subtle)}
+  .btn-secondary:hover{background:#0000450d}
+
+  /* rows / bubbles */
+  .row{display:flex;align-items:flex-end;gap:8px;max-width:100%}
+  .row.right{justify-content:flex-end}
+  .row .col{display:flex;flex-direction:column;min-width:0}
+  .sender{font-size:12px;color:var(--purple);margin:2px 0 3px 2px;font-weight:500}
+  .bubble{border-radius:18px;padding:11px 14px;font-size:14px;line-height:20px;width:fit-content;max-width:340px;word-wrap:break-word}
+  .bubble.pt{background:var(--purple);color:var(--inverse);margin-left:auto;border-bottom-right-radius:6px}
+  .bubble.ag{background:var(--accent1);color:var(--text);border-bottom-left-radius:6px}
+  .time{font-size:11px;color:var(--text-subtler);margin:3px 2px 4px}
+  .time.right{margin-left:auto;text-align:right}
+  .day-sep{display:flex;align-items:center;gap:12px;color:var(--text-subtler);font-size:11.5px;margin:6px 2px}
+  .day-sep::before,.day-sep::after{content:"";flex:1;height:1px;background:var(--border-subtler)}
+
+  /* ===== WEB (mochi-turbo) ===== */
+  .frame-web{
+    width:784px;max-width:100%;height:520px;background:var(--bg);
+    border:1px solid var(--border-subtler);border-radius:16px;overflow:hidden;
+    box-shadow:0 24px 60px -24px rgba(0,0,69,.35);display:flex;
+  }
+  .web-side{width:236px;flex:0 0 236px;border-right:1px solid var(--border-subtler);display:flex;flex-direction:column;background:#fff}
+  .web-side h2{font-size:20px;font-weight:600;margin:0;padding:18px 18px 12px}
+  .thread{display:flex;gap:10px;padding:11px 16px;border-left:3px solid transparent}
+  .thread .avatar{width:36px;height:36px;border-radius:10px}
+  .thread .t-name{font-size:13.5px;font-weight:600;line-height:18px}
+  .thread .t-prev{font-size:12px;color:var(--text-subtler);line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px}
+  .thread .t-time{font-size:11px;color:var(--text-subtler);margin-left:auto}
+  .thread.active{background:var(--selected);border-left-color:var(--purple)}
+  .web-chat{flex:1;display:flex;flex-direction:column;min-width:0}
+  .web-head{display:flex;align-items:center;gap:8px;height:64px;flex:0 0 64px;background:var(--bg-subtle);border-bottom:1px solid var(--border-subtler);padding:0 14px}
+  .web-head .head-spacer{flex:0 0 40px}
+  .web-head .title{flex:1;min-width:0;text-align:center;line-height:1.1}
+  .web-head .title .agent-name{font-size:18px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .web-head .title .agent-sub{font-size:12px;color:var(--text-subtler);margin-top:2px}
+  .web-head .actions{flex:0 0 40px;display:flex;align-items:center;justify-content:flex-end;gap:6px}
+  .web-head .switch-btn{padding:8px 14px;font-size:13.5px}
+  .web-body{flex:1;overflow-y:auto;padding:18px 18px 8px;display:flex;flex-direction:column;gap:6px;background:#fff}
+  .web-foot{flex:0 0 auto;border-top:1px solid var(--border-subtler);padding:12px 16px;display:flex;align-items:center;gap:10px}
+  .web-input{flex:1;border:1px solid var(--border-subtler);border-radius:20px;padding:11px 44px 11px 14px;color:var(--text-subtler);font-size:14px;position:relative;background:#fff}
+  .web-send{position:absolute;right:18px;top:50%;transform:translateY(-50%);color:var(--text-subtler)}
+
+  /* ===== MOBILE (mochi-app) ===== */
+  .frame-mobile{width:300px;flex:0 0 300px;height:600px;background:#0c0c1a;border-radius:42px;padding:11px;box-shadow:0 24px 60px -20px rgba(0,0,69,.45);position:relative}
+  .m-screen{width:100%;height:100%;background:#fff;border-radius:32px;overflow:hidden;display:flex;flex-direction:column;position:relative}
+  .m-notch{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:120px;height:26px;background:#0c0c1a;border-radius:0 0 16px 16px;z-index:5}
+  .m-status{height:34px;flex:0 0 34px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;font-size:12px;font-weight:600;color:var(--text)}
+  .m-head{position:relative;display:flex;align-items:center;height:52px;flex:0 0 52px;border-bottom:1px solid var(--border-subtler);padding:0 8px;background:#fff}
+  .m-head .title{flex:1;text-align:center;line-height:1.1;min-width:0;padding:0 4px}
+  .m-head .title .agent-name{font-size:16px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .m-head .title .agent-sub{font-size:11px;color:var(--text-subtle);margin-top:1px}
+  .m-head .actions{flex:0 0 auto;display:flex;align-items:center}
+  .m-head .iconbtn{width:34px;height:34px}
+  .m-head .icon{width:20px;height:20px}
+  .m-head .switch-btn{padding:6px 8px;border:0;background:transparent;color:var(--navy)}
+  .m-head .switch-btn:hover{background:var(--selected)}
+  .m-head .switch-btn .label{display:none}
+  .m-body{flex:1;overflow-y:auto;padding:14px 10px 8px;display:flex;flex-direction:column;gap:5px;background:#fff}
+  .m-body .row .col{max-width:210px}
+  .m-body .bubble{border-radius:16px;font-size:14px;line-height:19px;max-width:210px}
+  .m-body .bubble.pt{background:var(--navy);color:#fff;border-bottom-right-radius:5px}
+  .m-body .bubble.ag{background:var(--bg-subtle);color:var(--mobile-gray);border-bottom-left-radius:5px}
+  .m-body .avatar{width:28px;height:28px;border-radius:8px}
+  .m-foot{flex:0 0 auto;padding:8px 10px 14px;display:flex;align-items:flex-end;gap:8px}
+  .m-foot .plus{width:38px;height:38px;border-radius:9999px;background:var(--bg-subtle);display:flex;align-items:center;justify-content:center;color:#6b7280;flex:0 0 auto}
+  .m-foot .plus .icon{width:20px;height:20px}
+  .m-input{flex:1;background:var(--bg-subtle);border-radius:22px;padding:9px 6px 9px 14px;display:flex;align-items:center;color:#9ca3af;font-size:13px}
+  .m-send{width:28px;height:28px;border-radius:9999px;background:var(--navy);display:flex;align-items:center;justify-content:center;margin-left:auto}
+  .m-send .icon{width:15px;height:15px;stroke:#fff;stroke-width:2.5}
+
+  @media (max-width:520px){ .frame-web{height:470px} }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="mochi-monogram" viewBox="0 0 32 32">
+    <path d="M0 10.9714C0 7.13107 0 5.21089 0.747384 3.74407C1.4048 2.45381 2.45381 1.4048 3.74407 0.747384C5.21089 0 7.13107 0 10.9714 0H21.0286C24.8689 0 26.7891 0 28.2559 0.747384C29.5462 1.4048 30.5952 2.45381 31.2526 3.74407C32 5.21089 32 7.13107 32 10.9714V21.0286C32 24.8689 32 26.7891 31.2526 28.2559C30.5952 29.5462 29.5462 30.5952 28.2559 31.2526C26.7891 32 24.8689 32 21.0286 32H10.9714C7.13107 32 5.21089 32 3.74407 31.2526C2.45381 30.5952 1.4048 29.5462 0.747384 28.2559C0 26.7891 0 24.8689 0 21.0286V10.9714Z" fill="#000045"/>
+    <path d="M16.015 11.8804C16.3407 11.3197 16.7714 10.9138 17.3234 10.6459C17.6984 10.4639 18.0945 10.3594 18.5048 10.3155C19.2446 10.2364 19.9678 10.3107 20.6555 10.6172C21.8401 11.1452 22.5458 12.0885 22.8625 13.3613C22.9705 13.795 23.0068 14.2384 23.0075 14.6839C23.0105 16.5921 23.0117 18.5003 23.0043 20.4085C23.0036 20.6046 22.9718 20.8131 22.9017 20.9941C22.6985 21.5185 22.1558 21.8015 21.6284 21.687C21.0907 21.5703 20.7105 21.0952 20.71 20.5256C20.708 18.5432 20.7144 16.5607 20.7034 14.5784C20.7018 14.2861 20.6568 13.9837 20.5741 13.7042C20.3306 12.8816 19.6195 12.4266 18.7904 12.4879C17.9085 12.5532 17.3295 13.1552 17.1983 14.0973C17.1744 14.2693 17.1661 14.445 17.1659 14.6189C17.1637 16.5577 17.1645 18.4965 17.1646 20.4352C17.1646 20.8205 17.0511 21.159 16.7613 21.4137C16.3947 21.7359 15.9764 21.8027 15.5418 21.5982C15.1033 21.3919 14.8682 21.019 14.867 20.5184C14.862 18.5535 14.8694 16.5885 14.8599 14.6235C14.8585 14.3392 14.819 14.0469 14.7466 13.7725C14.5531 13.0387 13.9956 12.5483 13.2112 12.489C12.4062 12.4282 11.7205 12.8652 11.4441 13.646C11.3354 13.9529 11.2947 14.271 11.2947 14.5962C11.2951 16.5568 11.2953 18.5174 11.2947 20.478C11.2945 21.0794 10.9387 21.5525 10.3934 21.6815C9.69283 21.8472 9.00009 21.2891 8.999 20.5485C8.99602 18.5093 8.97755 16.4698 9.00537 14.431C9.02303 13.1369 9.45792 12.0049 10.4583 11.1625C11.0869 10.6331 11.8193 10.3665 12.6256 10.3035C13.1621 10.2616 13.6901 10.3033 14.2078 10.4584C14.9174 10.671 15.4805 11.094 15.9027 11.7183C15.9359 11.7674 15.9702 11.8158 16.015 11.8804Z" fill="white"/>
+  </symbol>
+  <symbol id="ic-switch" viewBox="0 0 24 24"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></symbol>
+  <symbol id="ic-archive" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></symbol>
+  <symbol id="ic-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="ic-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+  <symbol id="ic-up" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></symbol>
+</svg>
+
+<div class="stage">
+
+  <!-- ===== WEB ===== -->
+  <div class="col-wrap">
+    <span class="cap">Web app</span>
+    <div class="frame-web">
+      <aside class="web-side">
+        <h2>Messages</h2>
+        <div class="thread active">
+          <svg class="avatar"><use href="#mochi-monogram"/></svg>
+          <div style="min-width:0"><div class="t-name">Mochi Care Team</div><div class="t-prev">Refill request</div></div>
+          <span class="t-time">2:14</span>
+        </div>
+        <div class="thread">
+          <svg class="avatar"><use href="#mochi-monogram"/></svg>
+          <div style="min-width:0"><div class="t-name">Billing</div><div class="t-prev">Your invoice is ready</div></div>
+          <span class="t-time">Mon</span>
+        </div>
+        <div class="thread">
+          <svg class="avatar"><use href="#mochi-monogram"/></svg>
+          <div style="min-width:0"><div class="t-name">Dr. Lee</div><div class="t-prev">See you at your visit</div></div>
+          <span class="t-time">May 28</span>
+        </div>
+      </aside>
+
+      <section class="web-chat">
+        <header class="web-head">
+          <div class="head-spacer"></div>
+          <div class="title">
+            <div class="agent-name">Sarah from Mochi</div>
+            <div class="agent-sub">Refill request</div>
+          </div>
+          <div class="actions">
+            <button class="iconbtn" title="Archive"><svg class="icon"><use href="#ic-archive"/></svg></button>
+          </div>
+        </header>
+
+        <div class="web-body">
+          <div class="day-sep"><span>Today</span></div>
+          <div class="row right">
+            <div class="col">
+              <div class="bubble pt">Hi! I requested a refill 4 days ago and haven't heard back. Can someone check on it?</div>
+              <div class="time right">2:02 PM</div>
+            </div>
+          </div>
+          <div class="row left">
+            <svg class="avatar"><use href="#mochi-monogram"/></svg>
+            <div class="col">
+              <div class="sender">Sarah from Mochi</div>
+              <div class="bubble ag">Hi! Thanks for your patience. Let me pull up your refill request right now.</div>
+              <div class="time">2:14 PM</div>
+              <button class="switch-link" onclick="openSwitch()">Not getting the help you need?</button>
+            </div>
+          </div>
+        </div>
+
+        <footer class="web-foot">
+          <span style="color:var(--text)"><svg class="icon"><use href="#ic-plus"/></svg></span>
+          <div class="web-input">Send a message
+            <span class="web-send"><svg class="icon" style="width:24px;height:24px"><use href="#ic-up"/></svg></span>
+          </div>
+        </footer>
+      </section>
+    </div>
+  </div>
+
+  <!-- ===== MOBILE ===== -->
+  <div class="col-wrap">
+    <span class="cap">Mobile</span>
+    <div class="frame-mobile">
+      <div class="m-notch"></div>
+      <div class="m-screen">
+        <div class="m-status"><span>9:41</span><span>5G</span></div>
+        <header class="m-head">
+          <button class="iconbtn" title="Back"><svg class="icon"><use href="#ic-back"/></svg></button>
+          <div class="title">
+            <div class="agent-name">Sarah from Mochi</div>
+            <div class="agent-sub">Refill request</div>
+          </div>
+          <div class="actions">
+            <button class="iconbtn" title="Archive"><svg class="icon"><use href="#ic-archive"/></svg></button>
+          </div>
+        </header>
+
+        <div class="m-body">
+          <div class="day-sep"><span>Today</span></div>
+          <div class="row right">
+            <div class="col">
+              <div class="bubble pt">Hi! I requested a refill 4 days ago and haven't heard back. Can someone check on it?</div>
+              <div class="time right">2:02 PM</div>
+            </div>
+          </div>
+          <div class="row left">
+            <svg class="avatar"><use href="#mochi-monogram"/></svg>
+            <div class="col">
+              <div class="sender">Sarah · 2:14 PM</div>
+              <div class="bubble ag">Hi! Thanks for your patience. Let me pull up your refill request right now.</div>
+              <button class="switch-link" onclick="openSwitch()">Not getting the help you need?</button>
+            </div>
+          </div>
+        </div>
+
+        <footer class="m-foot">
+          <span class="plus"><svg class="icon"><use href="#ic-plus"/></svg></span>
+          <div class="m-input">Message Sarah <span class="m-send"><svg class="icon"><use href="#ic-up"/></svg></span></div>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+</div>
+<div class="scrim" id="scrim">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+    <div class="d-ic"><svg class="icon"><use href="#ic-switch"/></svg></div>
+    <h3 id="dlgTitle">Switch to a new agent?</h3>
+    <p>We'll connect you with a different member of the Mochi care team. Sarah will no longer be on this conversation.</p>
+    <div class="row-btn">
+      <button class="btn btn-primary" onclick="closeSwitch()">Switch to a new agent</button>
+      <button class="btn btn-secondary" onclick="closeSwitch()">Cancel</button>
+    </div>
+  </div>
+</div>
+<script>
+  function openSwitch(){ document.getElementById('scrim').classList.add('open') }
+  function closeSwitch(){ document.getElementById('scrim').classList.remove('open') }
+  document.getElementById('scrim').addEventListener('click', e=>{ if(e.target.id==='scrim') closeSwitch() })
+  document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeSwitch() })
+</script>
+</body>
+</html>
